@@ -1,9 +1,8 @@
 import { Router } from 'express';
 import {
-  handleAdjustBatchStock,
-  handleCreateBatch,
+  handleDeleteBatch,
   handleListBatches,
-  handleListBatchMovements,
+  handleRecordSale,
   handleUpdateBatch,
 } from '../controllers/batchController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
@@ -13,9 +12,8 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/', handleListBatches);
-router.post('/', handleCreateBatch);
 router.patch('/:id', handleUpdateBatch);
-router.post('/:id/adjust', handleAdjustBatchStock);
-router.get('/:id/movements', handleListBatchMovements);
+router.post('/:id/sell', handleRecordSale);
+router.delete('/:id', handleDeleteBatch);
 
 export default router;

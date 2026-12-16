@@ -1,109 +1,42 @@
 export const APP_NAME = 'Food Expiry Assistant';
-export const APP_SUBTITLE = 'Retail Expiry & Inventory Intelligence';
-
-export const ROLES = {
-  SUPER_ADMIN: 'super_admin',
-  STORE_MANAGER: 'store_manager',
-  INVENTORY_STAFF: 'inventory_staff',
-};
-
-export const ROLE_LABELS = {
-  super_admin: 'Super Admin',
-  store_manager: 'Store Manager',
-  inventory_staff: 'Inventory Staff',
-};
-
-export const STORE_TYPE_LABELS = {
-  supermarket: 'Supermarket',
-  hypermarket: 'Hypermarket',
-  warehouse: 'Warehouse',
-  dark_store: 'Dark Store (Quick-Commerce)',
-};
+export const APP_SUBTITLE = 'Retail Expiry Tracker';
 
 export const PRODUCT_CATEGORIES = [
-  'Dairy & Eggs',
+  'Dairy',
   'Bakery',
   'Fresh Produce',
-  'Frozen Foods',
   'Beverages',
-  'Meat & Seafood',
-  'Packaged Snacks',
-  'Condiments & Sauces',
-  'Grains & Staples',
+  'Frozen',
+  'Packaged Foods',
+  'Snacks',
+  'Condiments',
+  'Staples',
 ];
 
-export const STORAGE_TYPE_LABELS = {
-  ambient: 'Ambient (Shelf)',
-  chilled: 'Chilled (2–8°C)',
-  frozen: 'Frozen (-18°C)',
-  produce: 'Produce Cold Rack',
-};
-
-export const BATCH_STATUS_META = {
-  active: { label: 'Active', tone: 'success' },
-  near_expiry: { label: 'Near Expiry', tone: 'warning' },
-  critical: { label: 'Critical', tone: 'danger' },
-  expired: { label: 'Expired', tone: 'danger' },
-  depleted: { label: 'Depleted', tone: 'neutral' },
-  quarantined: { label: 'Quarantined', tone: 'warning' },
-  disposed: { label: 'Disposed', tone: 'neutral' },
-};
-
-export const MOVEMENT_TYPE_LABELS = {
-  received: 'Stock Received (+)',
-  sold: 'Sold / Dispatched (-)',
-  adjusted: 'Physical Count Set (=)',
-  transferred: 'Transferred Out (-)',
-  wastage: 'Recorded Wastage (-)',
-  disposed: 'Disposed (-)',
-};
-
-export const WASTAGE_REASON_LABELS = {
-  expired: 'Expired',
-  damaged: 'Damaged Packaging',
-  spoiled: 'Spoiled / Quality Issue',
-  quality_reject: 'Quality Reject',
-};
-
-export const PRIORITY_META = {
-  critical: { label: 'Critical', tone: 'danger' },
-  high: { label: 'High Priority', tone: 'danger' },
-  medium: { label: 'Medium Priority', tone: 'warning' },
-  low: { label: 'Low Priority', tone: 'neutral' },
-  normal: { label: 'Normal', tone: 'success' },
-};
-
-export const ALERT_TYPE_LABELS = {
-  expired: 'Expired',
-  critical_batch: 'Critical Batch',
-  approaching_expiry: 'Approaching Expiry',
-  quantity_changed: 'Quantity Changed',
-  review_required: 'Review Required',
-};
-
-export const ALERT_STATUS_META = {
-  open: { label: 'Open', tone: 'danger' },
-  acknowledged: { label: 'Acknowledged', tone: 'warning' },
-  resolved: { label: 'Resolved', tone: 'success' },
-  dismissed: { label: 'Dismissed', tone: 'neutral' },
-};
+export const QUANTITY_UNITS = [
+  { value: 'kg', label: 'Kilogram (kg)' },
+  { value: 'g', label: 'Gram (g)' },
+  { value: 'L', label: 'Litre (L)' },
+  { value: 'ml', label: 'Millilitre (ml)' },
+  { value: 'pcs', label: 'Pieces (pcs)' },
+  { value: 'packets', label: 'Packets' },
+  { value: 'boxes', label: 'Boxes' },
+  { value: 'bottles', label: 'Bottles' },
+  { value: 'dozens', label: 'Dozens' },
+];
 
 export const EXPIRY_THRESHOLDS_DEFAULT = {
-  CRITICAL_MAX_DAYS: 0,
-  HIGH_MAX_DAYS: 3,
-  MEDIUM_MAX_DAYS: 7,
-  LOW_MAX_DAYS: 15,
+  URGENT_DAYS: 3,
+  WARNING_DAYS: 7,
 };
 
 export const IMPLEMENTATION_PHASES = [
-  { phase: 1, name: 'Project Setup & Architecture', status: 'Completed' },
-  { phase: 2, name: 'Database Design & Supabase Connection', status: 'Completed' },
-  { phase: 3, name: 'Authentication & Role Management', status: 'Completed' },
-  { phase: 4, name: 'Inventory & Batch Management', status: 'Completed' },
-  { phase: 5, name: 'Expiry Calculation & FEFO Prioritisation', status: 'Completed' },
-  { phase: 6, name: 'OCR Date Extraction (Tesseract.js)', status: 'Completed' },
-  { phase: 7, name: 'Automated Expiry Alerts', status: 'Completed' },
-  { phase: 8, name: 'AI Inventory Chat Assistant', status: 'Completed' },
-  { phase: 9, name: 'Analytics Dashboard & CSV Reports', status: 'Completed' },
-  { phase: 10, name: 'Testing, Security & Deployment', status: 'Completed' },
+  { phase: 1, name: 'Project Setup & Database Connection', status: 'Completed' },
+  { phase: 2, name: 'Authentication & Simple Dashboard', status: 'Completed' },
+  { phase: 3, name: 'Inventory Management & Quick Product Entry', status: 'Completed' },
+  { phase: 4, name: 'Product Batch Management & Expiry Calculations', status: 'Completed' },
+  { phase: 5, name: 'OCR Product Scanning (Tesseract.js)', status: 'Completed' },
+  { phase: 6, name: 'Expiry Alerts & FEFO Prioritisation', status: 'Completed' },
+  { phase: 7, name: 'Simple AI Chat Assistant', status: 'Completed' },
+  { phase: 8, name: 'Testing & Final Integration', status: 'Completed' },
 ];

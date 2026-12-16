@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import {
-  handleListAlerts,
-  handleSyncAlerts,
-  handleUpdateAlertStatus,
+  handleAlertAction,
+  handleGetAlerts,
 } from '../controllers/alertController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
@@ -10,8 +9,7 @@ const router = Router();
 
 router.use(requireAuth);
 
-router.get('/', handleListAlerts);
-router.post('/sync', handleSyncAlerts);
-router.patch('/:id', handleUpdateAlertStatus);
+router.get('/', handleGetAlerts);
+router.patch('/:batchId/action', handleAlertAction);
 
 export default router;

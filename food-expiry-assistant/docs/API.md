@@ -1,158 +1,54 @@
 # API Documentation
 
-Base URL (local development): `http://localhost:5000/api`
+Base URL: `http://localhost:5000/api`
 
-All responses use `application/json`.
-
----
-
-## Health Endpoints
+## Phase 1 Endpoints
 
 ### `GET /api/health`
-
-Verifies that the Express backend is running and reachable.
-
-**Response (`200 OK`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "service": "Food Expiry Assistant API",
-    "status": "healthy",
-    "phase": 2,
-    "environment": "development",
-    "supabaseConfigured": false,
-    "timestamp": "2026-12-12T06:35:00.000Z",
-    "uptimeSeconds": 12.4
-  }
-}
-```
+Confirms the Express backend is running.
 
 ### `GET /api/health/db`
+Confirms Supabase PostgreSQL connectivity and verifies the 4 essential tables (`stores`, `profiles`, `products`, `product_batches`).
 
-Verifies Supabase PostgreSQL connectivity and checks that core Phase 2 tables (`stores`, `products`, `product_batches`) are accessible.
+## Phase 2 Endpoints (Auth & Simple Dashboard)
 
-**Response when credentials are not yet configured (`200 OK`):**
+- `GET /api/auth/setup-status` — Checks whether an initial account setup is required.
+- `POST /api/auth/setup` — Creates the first store & manager account (only when `profiles` is empty).
+- `POST /api/auth/login` — Email/password login returning JWT session and user profile + store.
+- `POST /api/auth/refresh` — Refreshes expired access token.
+- `GET /api/auth/me` / `PATCH /api/auth/me` — Read or update current user name/password.
+- `GET /api/dashboard` — Returns 4 dashboard counts, expiry overview chart buckets, immediate attention items, and recent inventory entries.
 
-```json
-{
-  "success": true,
-  "data": {
-    "configured": false,
-    "connected": false,
-    "status": "not_configured",
-    "message": "Supabase credentials are not set in server/.env. Follow docs/SUPABASE_SETUP.md to connect.",
-    "checkedAt": "2026-12-12T06:35:00.000Z"
-  }
-}
-```
+## Phase 3 Endpoints (Inventory & Quick Entry)
 
-**Response when connected (`200 OK`):**
+- `GET /api/inventory?search=&category=` — Lists store products with sellable/expired quantities and nested active batches ordered by earliest expiry.
+- `POST /api/inventory/quick-add` — Fast entry (`product_name`, `category`, `expiry_date`, `quantity`, `quantity_unit`, optional `barcode`, `brand`). Supports decimal quantities (`2.5 kg`, `1.5 L`) and units (`kg`, `g`, `L`, `ml`, `pcs`, `packets`, `boxes`, `bottles`, `dozens`). Automatically reuses existing product by barcode/name or creates a new product with auto-generated `sku` and `batch_number`.
+- `POST /api/inventory/products/:id/batches` — Adds a new batch (`expiry_date`, `quantity`, `quantity_unit`) to an existing product without re-entering product details.
+- `PATCH /api/inventory/products/:id` / `DELETE /api/inventory/products/:id` — Updates or deletes a product.
 
-```json
-{
-  "success": true,
-  "data": {
-    "configured": true,
-    "connected": true,
-    "status": "healthy",
-    "mode": "service_role",
-    "counts": {
-      "stores": 3,
-      "products": 8,
-      "batches": 11
-    },
-    "checkedAt": "2026-12-12T06:35:00.000Z"
-  }
-}
-```
+## Phase 4 Endpoints (Batch Management & Expiry Calculations)
 
----
+- `GET /api/batches?productId=&priority=&status=&search=` — Lists batches sorted by earliest expiry date (`FEFO`) with `remaining_days`, `priority` (`Expired`, `Urgent`, `Warning`, `Safe`), `is_sellable`, and `is_rotate_first`.
+- `PATCH /api/batches/:id` — Updates batch `quantity` (decimals allowed), `quantity_unit`, `expiry_date`, `batch_number`, or `status` (`active`, `reviewed`, `removed`, `wasted`).
+- `POST /api/batches/:id/sell` — Deducts sold `quantity` from a sellable batch (blocks sales on expired batches).
+- `DELETE /api/batches/:id` — Deletes a batch record.
 
-## Phase 3 Endpoints (Auth, Stores & Users)
+## Phase 5 Endpoints (OCR Product Scanning)
 
-### Authentication (`/api/auth`)
+- `POST /api/ocr/scan` *(Multipart `image` JPG/JPEG/PNG <= 5MB)* — Runs Tesseract.js OCR and returns extracted `productName`, `matchedProduct`, `expiryDate`, `batchNumber`, `candidates`, `ocrConfidence`, `unclearImage`, and `warnings`.
+- `POST /api/ocr/save` — Requires `confirmed: true`; saves confirmed product & batch with `quantity` and `quantity_unit`.
 
-- `GET /api/auth/setup-status` *(Public)* — Returns `{ needsInitialSetup: boolean }`.
-- `POST /api/auth/bootstrap` *(Public only when 0 profiles exist)* — Creates the initial Super Admin (`email`, `password`, `fullName`, optional `phone`) and returns `{ session, user }`.
-- `POST /api/auth/login` *(Public)* — Signs in with `{ email, password }` via Supabase Auth and returns `{ session, user }`.
-- `POST /api/auth/refresh` *(Public)* — Refreshes an expired access token using `{ refresh_token }`.
-- `POST /api/auth/logout` *(Bearer token)* — Records logout audit event.
-- `GET /api/auth/me` *(Bearer token)* — Returns current user's profile and assigned store.
-- `PATCH /api/auth/me` *(Bearer token)* — Updates own `fullName`, `phone`, and/or `newPassword`.
+## Phase 6 Endpoints (Expiry Alerts & FEFO Prioritisation)
 
-### Store Branches (`/api/stores`)
+- `GET /api/alerts?priority=&includeSafe=&includeHandled=&urgentDays=&warningDays=` — Evaluates active batches against configurable day thresholds, returns summary counts (`expired`, `urgent`, `warning`, `safe`, `reviewed`) and FEFO-ordered alert items with `quantity`, `quantity_unit`, `remaining_days`, `priority`, and `recommended_action`.
+- `PATCH /api/alerts/:batchId/action` — Marks a batch as `reviewed`, `removed`, or `wasted`.
 
-- `GET /api/stores` *(Bearer token)* — `super_admin` sees all stores; `store_manager` & `inventory_staff` see only their assigned store.
-- `GET /api/stores/:id` *(Bearer token)* — Fetch a single store (RLS-enforced).
-- `POST /api/stores` *(`super_admin` only)* — Create a store (`code`, `name`, `store_type`, `city`, `state`, `address`).
-- `PATCH /api/stores/:id` *(`super_admin` only)* — Update store details or `is_active`.
+## Phase 7 Endpoints (Simple AI Chat Assistant)
 
-### User Management (`/api/users`)
+- `GET /api/ai/status` — Returns LLM configuration state and 6 suggested supermarket queries.
+- `POST /api/ai/chat` — Answers `{ question }` using real store rows from Supabase (`product_batches` + `products`), never executing raw SQL or inventing values.
 
-- `GET /api/users` *(`super_admin`, `store_manager`)* — Lists users (managers scoped to their own `store_id`).
-- `POST /api/users` *(`super_admin`, `store_manager`)* — Creates Auth + Profile user (`store_manager` limited to `inventory_staff` in own store).
-- `PATCH /api/users/:id` *(`super_admin`, `store_manager`)* — Updates user profile, role/store (`super_admin`), or active status.
+## Phase 8 Verification Notes
 
----
-
-## Phase 4 Endpoints (Products & Batches)
-
-All Phase 4 endpoints require `Authorization: Bearer <access_token>` and enforce store-level isolation.
-
-### Products (`/api/products`)
-
-- `GET /api/products` — Paginated product catalog (`page`, `limit`, `search`, `category`, `storageType`, `storeId`) enriched with `sellable_quantity`, `expired_quantity`, `batch_count`, and `earliest_expiry_date`.
-- `GET /api/products/:id` — Product detail with all batches ordered by `expiry_date ASC`.
-- `POST /api/products` — Creates a retail product (`store_id`, `name`, `sku`, `category`, `unit_price`, `storage_type`, optional `barcode`, `brand`, `unit`, `aisle_location`, `min_stock_level`).
-- `PATCH /api/products/:id` — Updates product metadata.
-- `DELETE /api/products/:id` *(`super_admin`, `store_manager`)* — Deletes a product when no non-zero open batches remain.
-
-### Batches & Stock Movements (`/api/batches`)
-
-- `GET /api/batches` — Paginated batches ordered by `expiry_date ASC` (`storeId`, `productId`, `status`, `search`, `page`, `limit`).
-- `POST /api/batches` — Creates a batch (`product_id`, `batch_number`, `expiry_date`, `initial_quantity`, optional `manufacturing_date`, `date_received`) and logs an initial `received` row in `stock_movements`.
-- `PATCH /api/batches/:id` — Updates batch dates, number, status, or verification status.
-- `POST /api/batches/:id/adjust` — Adjusts quantity via `movement_type` (`received`, `sold`, `adjusted`, `transferred`, `wastage`, `disposed`), prevents selling expired batches, writes `stock_movements`, and automatically records `wastage_records` for wastage/disposal.
-- `GET /api/batches/:id/movements` — Returns movement audit history for a batch.
-
----
-
-## Phase 5 Endpoints (Expiry Evaluation, FEFO & Configurable Rules)
-
-- `GET /api/expiry/fefo` — Evaluates active batches against applicable store/category rules, returns `fefoQueue` (sellable stock ranked per product by earliest expiry), `expiredBatches` (isolated unsellable stock), and `summary` metrics.
-- `POST /api/expiry/recalculate` — Syncs `product_batches.status` in PostgreSQL against active threshold rules.
-- `GET /api/expiry/rules` — Lists global and store-specific threshold rules.
-- `PUT /api/expiry/rules` *(`super_admin`, `store_manager`)* — Creates or updates threshold rules (`critical_max_days`, `high_max_days`, `medium_max_days`, `low_max_days`).
-- `DELETE /api/expiry/rules/:id` *(`super_admin`, `store_manager`)* — Deletes a custom threshold rule.
-
----
-
-## Phase 6 Endpoints (OCR Label Scanning & Storage)
-
-- `POST /api/ocr/scan` *(Multipart `image` field, JPG/JPEG/PNG <= 5MB)* — Validates image signature, uploads label image to private Supabase Storage bucket `product-labels`, runs Tesseract.js OCR, and returns extracted `manufacturingDate`, `expiryDate`, `batchNumber`, `candidates`, `ocrConfidence`, `warnings`, and `labelImagePath`.
-- `POST /api/ocr/save-batch` — Requires `confirmed: true` and saves the verified batch along with OCR metadata (`label_image_path`, `ocr_raw_text`, `ocr_confidence`, `is_date_verified: true`).
-
----
-
-## Phase 7 Endpoints (Automated Expiry Alerts)
-
-- `GET /api/alerts` — Paginated alerts (`storeId`, `status`, `priority`, `alertType`, `page`, `limit`) with active summary counts (`open`, `acknowledged`, `critical`, `high`, `medium`, `low`).
-- `POST /api/alerts/sync` — Scans batches against active expiry rules, auto-resolves superseded alerts, and inserts new alerts without duplicating existing `open`/`acknowledged` events.
-- `PATCH /api/alerts/:id` — Updates alert status (`acknowledged`, `resolved`, `dismissed`).
-
----
-
-## Phase 8 Endpoints (AI Inventory Chat Assistant)
-
-- `GET /api/ai/status` — Returns LLM configuration state (`llmConfigured`, `model`), suggested operational prompts, and decision-support disclaimer.
-- `POST /api/ai/chat` — Accepts `{ question, storeId? }`, runs predefined RLS-enforced inventory query tools (`aiInventoryTools.js`) against Supabase, and synthesizes a grounded answer via the configured LLM API (or verified backend analytics fallback when `LLM_API_KEY` is omitted).
-
----
-
-## Phase 9 Endpoints (Analytics Dashboard & CSV Reports)
-
-- `GET /api/analytics/dashboard` — Returns real-time KPIs (`totalProducts`, `totalInventoryUnits`, `totalActiveBatches`, `expiringWithin7DaysBatches`, `expiredBatchesCount`, `criticalBatchesCount`, `nearExpiryValue`, `recordedWastageUnits`, `recordedWastageLoss`) and chart series (`categoryInventory`, `expiryDistribution`, `expiryTrends`, `storeComparison`, `wastageTrends`).
-- `GET /api/analytics/reports?type=near_expiry|expired|category|store|wastage` *(`super_admin`, `store_manager`)* — Returns structured report columns and rows.
-- `GET /api/analytics/reports/export?type=...` *(`super_admin`, `store_manager`)* — Streams RFC 4180 CSV export (`text/csv`).
+- `GET /api/health` reports `phase: 8` when all modules are integrated.
+- Automated suite (`npm test` in `server/`) verifies both pure domain logic and HTTP routing, security headers, 404 JSON envelopes, and authentication guards across all routes.

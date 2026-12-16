@@ -1,31 +1,19 @@
 import {
-  adjustBatchStock,
-  createBatch,
+  deleteBatch,
   listBatches,
-  listBatchMovements,
+  recordBatchSale,
   updateBatch,
 } from '../services/batchService.js';
 
 export async function handleListBatches(req, res, next) {
   try {
-    const result = await listBatches(req.db, req.user, {
-      storeId: req.query.storeId,
-      productId: req.query.productId,
-      status: req.query.status || '',
+    const batches = await listBatches(req.db, req.user, {
+      productId: req.query.productId || '',
+      priority: req.query.priority || '',
+      status: req.query.status || 'active_only',
       search: req.query.search || '',
-      page: req.query.page,
-      limit: req.query.limit,
     });
-    res.status(200).json({ success: true, data: result });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function handleCreateBatch(req, res, next) {
-  try {
-    const batch = await createBatch(req.db, req.user, req.body || {});
-    res.status(201).json({ success: true, data: { batch } });
+    res.status(200).json({ success: true, data: { batches } });
   } catch (err) {
     next(err);
   }
@@ -40,19 +28,19 @@ export async function handleUpdateBatch(req, res, next) {
   }
 }
 
-export async function handleAdjustBatchStock(req, res, next) {
+export async function handleRecordSale(req, res, next) {
   try {
-    const batch = await adjustBatchStock(req.db, req.user, req.params.id, req.body || {});
+    const batch = await recordBatchSale(req.db, req.user, req.params.id, req.body || {});
     res.status(200).json({ success: true, data: { batch } });
   } catch (err) {
     next(err);
   }
 }
 
-export async function handleListBatchMovements(req, res, next) {
+export async function handleDeleteBatch(req, res, next) {
   try {
-    const movements = await listBatchMovements(req.db, req.user, req.params.id);
-    res.status(200).json({ success: true, data: { movements } });
+    const result = await deleteBatch(req.db, req.user, req.params.id);
+    res.status(200).json({ success: true, data: result });
   } catch (err) {
     next(err);
   }

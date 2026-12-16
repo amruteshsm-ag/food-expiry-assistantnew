@@ -1,99 +1,83 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
-  PlusSquare,
-  Layers,
   ScanLine,
   BellRing,
   Bot,
-  BarChart3,
-  Users,
-  Store,
-  Settings,
-  UserCircle,
-  LogOut,
   ShieldCheck,
+  UserCircle,
+  ChevronDown,
+  LogOut,
+  Settings,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import { APP_NAME, APP_SUBTITLE, ROLE_LABELS, ROLES } from '../utils/constants';
+import { authApi } from '../services/apiClient';
+import { APP_NAME, APP_SUBTITLE, EXPIRY_THRESHOLDS_DEFAULT } from '../utils/constants';
 import './AppLayout.css';
 
-const NAV_SECTIONS = [
-  {
-    label: 'Operations',
-    items: [
-      { to: '/dashboard', label: 'Main Dashboard', icon: LayoutDashboard },
-      { to: '/inventory', label: 'Inventory Management', icon: Package },
-      { to: '/products/new', label: 'Add Product', icon: PlusSquare },
-      { to: '/batches', label: 'Batch Management', icon: Layers },
-      { to: '/scanner', label: 'OCR Product Scanner', icon: ScanLine },
-    ],
-  },
-  {
-    label: 'Intelligence',
-    items: [
-      { to: '/alerts', label: 'Expiry Alerts', icon: BellRing },
-      {
-        to: '/assistant',
-        label: 'AI Chat Assistant',
-        icon: Bot,
-        roles: [ROLES.SUPER_ADMIN, ROLES.STORE_MANAGER, ROLES.INVENTORY_STAFF],
-      },
-      {
-        to: '/reports',
-        label: 'Analytics & Reports',
-        icon: BarChart3,
-        roles: [ROLES.SUPER_ADMIN, ROLES.STORE_MANAGER],
-      },
-    ],
-  },
-  {
-    label: 'Administration',
-    items: [
-      {
-        to: '/users',
-        label: 'User Management',
-        icon: Users,
-        roles: [ROLES.SUPER_ADMIN, ROLES.STORE_MANAGER],
-      },
-      { to: '/stores', label: 'Store Management', icon: Store },
-      {
-        to: '/settings',
-        label: 'Settings',
-        icon: Settings,
-        roles: [ROLES.SUPER_ADMIN, ROLES.STORE_MANAGER],
-      },
-      { to: '/profile', label: 'My Profile', icon: UserCircle },
-    ],
-  },
+const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/inventory', label: 'Inventory', icon: Package },
+  { to: '/scanner', label: 'Scan Product', icon: ScanLine },
+  { to: '/alerts', label: 'Expiry Alerts', icon: BellRing },
+  { to: '/assistant', label: 'AI Assistant', icon: Bot },
 ];
 
 const ROUTE_TITLES = {
-  '/': 'Main Dashboard',
-  '/dashboard': 'Main Dashboard',
-  '/inventory': 'Inventory Management',
-  '/products/new': 'Add Product',
-  '/batches': 'Batch Management',
-  '/scanner': 'OCR Product Scanner',
+  '/dashboard': 'Dashboard',
+  '/inventory': 'Inventory',
+  '/scanner': 'Scan Product',
   '/alerts': 'Expiry Alerts',
-  '/assistant': 'AI Chat Assistant',
-  '/reports': 'Analytics & Reports',
-  '/users': 'User Management',
-  '/stores': 'Store Management',
-  '/settings': 'Settings',
-  '/profile': 'My Profile',
+  '/assistant': 'AI Assistant',
 };
 
 export default function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, setUser } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [fullName, setFullName] = useState(user?.full_name || '');
+  const [newPassword, setNewPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [accountMsg, setAccountMsg] = useState('');
+  const [accountErr, setAccountErr] = useState('');
+
   const pageTitle = ROUTE_TITLES[location.pathname] || APP_NAME;
 
-  async function handleLogout() {
-    await logout();
+  function openAccountModal() {
+    setFullName(user?.full_name || '');
+    setNewPassword('');
+    setAccountMsg('');
+    setAccountErr('');
+    setMenuOpen(false);
+    setAccountModalOpen(true);
+  }
+
+  async function handleSaveAccount(e) {
+    e.preventDefault();
+    setSaving(true);
+    setAccountMsg('');
+    setAccountErr('');
+    try {
+      const payload = { fullName };
+      if (newPassword.trim()) payload.newPassword = newPassword;
+      const res = await authApi.updateMe(payload);
+      setUser(res.data.user);
+      setNewPassword('');
+      setAccountMsg('Account details updated.');
+    } catch (err) {
+      setAccountErr(err.message || 'Failed to update account.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleSignOut() {
+    logout();
     navigate('/login', { replace: true });
   }
 
@@ -110,58 +94,78 @@ export default function AppLayout() {
           </div>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Primary Navigation">
-          {NAV_SECTIONS.map((section) => {
-            const visibleItems = section.items.filter(
-              (item) => !item.roles || (user && item.roles.includes(user.role))
-            );
-            if (visibleItems.length === 0) return null;
-
+        <nav className="sidebar-nav" aria-label="Main Navigation">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
             return (
-              <div key={section.label}>
-                <div className="sidebar-section-label">{section.label}</div>
-                {visibleItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      className={({ isActive }) =>
-                        `sidebar-link${isActive ? ' active' : ''}`
-                      }
-                    >
-                      <Icon size={16} />
-                      <span>{item.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `sidebar-link${isActive ? ' active' : ''}`
+                }
+              >
+                <Icon size={17} />
+                <span>{item.label}</span>
+              </NavLink>
             );
           })}
         </nav>
 
         <div className="sidebar-footer">
-          Phase 10: Production Ready
+          {user?.store ? user.store.name : 'Retail Store'}
         </div>
       </aside>
 
       <div className="main-area">
         <header className="topbar">
           <h1 className="topbar-title">{pageTitle}</h1>
-          <div className="topbar-meta">
-            <span className="badge badge-neutral">
-              {user?.store ? `${user.store.code} · ${user.store.name}` : 'All Stores (HQ)'}
-            </span>
-            <Link to="/profile" style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>
-              {user?.full_name}
+
+          <div className="topbar-actions">
+            <Link to="/scanner" className="btn btn-primary btn-sm">
+              <ScanLine size={14} />
+              <span>Scan Product</span>
             </Link>
-            <span className="badge badge-success">
-              {ROLE_LABELS[user?.role] || user?.role}
-            </span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
-              <LogOut size={13} />
-              <span>Sign Out</span>
+
+            <Link to="/assistant" className="btn btn-secondary btn-sm">
+              <Bot size={14} />
+              <span>Ask AI</span>
+            </Link>
+
+            <button
+              type="button"
+              className="account-menu-btn"
+              onClick={() => setMenuOpen((prev) => !prev)}
+            >
+              <UserCircle size={16} />
+              <span>{user?.full_name || 'Account'}</span>
+              <ChevronDown size={13} />
             </button>
+
+            {menuOpen && (
+              <div className="account-dropdown">
+                <div className="account-dropdown-header">
+                  <strong>{user?.full_name}</strong>
+                  <div>{user?.store?.name || 'Assigned Store'}</div>
+                </div>
+                <button
+                  type="button"
+                  className="account-dropdown-item"
+                  onClick={openAccountModal}
+                >
+                  <Settings size={14} />
+                  <span>Profile &amp; Settings</span>
+                </button>
+                <button
+                  type="button"
+                  className="account-dropdown-item"
+                  onClick={handleSignOut}
+                >
+                  <LogOut size={14} />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
@@ -169,6 +173,81 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      {accountModalOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 39, 68, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 50,
+          }}
+        >
+          <div className="panel" style={{ width: '100%', maxWidth: '440px' }}>
+            <div className="panel-header">
+              <h2 className="panel-title">Account &amp; Store Settings</h2>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setAccountModalOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+            <div className="panel-body">
+              <form onSubmit={handleSaveAccount} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {accountErr && <div className="alert alert-danger">{accountErr}</div>}
+                {accountMsg && <div className="alert alert-success">{accountMsg}</div>}
+
+                <div className="form-field">
+                  <label className="form-label">Store</label>
+                  <input
+                    className="form-input"
+                    value={user?.store ? `${user.store.name} (${user.store.code})` : ''}
+                    disabled
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">Email</label>
+                  <input className="form-input" value={user?.email || ''} disabled />
+                </div>
+                <div className="form-field">
+                  <label className="form-label" htmlFor="acct-name">Your Name</label>
+                  <input
+                    id="acct-name"
+                    className="form-input"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="form-label" htmlFor="acct-pwd">New Password (Optional)</label>
+                  <input
+                    id="acct-pwd"
+                    type="password"
+                    className="form-input"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 8 characters"
+                    minLength={8}
+                  />
+                </div>
+                <div className="alert alert-info" style={{ fontSize: '12px' }}>
+                  <strong>Expiry Rules:</strong> Expired (&lt;0d) · Urgent (0–{EXPIRY_THRESHOLDS_DEFAULT.URGENT_DAYS}d) · Warning (4–{EXPIRY_THRESHOLDS_DEFAULT.WARNING_DAYS}d) · Safe (&gt;{EXPIRY_THRESHOLDS_DEFAULT.WARNING_DAYS}d)
+                </div>
+                <button type="submit" className="btn btn-primary" disabled={saving}>
+                  {saving ? 'Saving...' : 'Save Account'}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

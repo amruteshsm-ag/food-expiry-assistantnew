@@ -1,18 +1,21 @@
-import { saveVerifiedOcrBatch, scanProductLabel } from '../services/ocrService.js';
+import {
+  confirmAndSaveOcrProduct,
+  scanProductLabel,
+} from '../services/ocrService.js';
 
 export async function handleScanLabel(req, res, next) {
   try {
-    const result = await scanProductLabel(req.user, req.file);
-    res.status(200).json({ success: true, data: result });
+    const data = await scanProductLabel(req.db, req.user, req.file);
+    res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
   }
 }
 
-export async function handleSaveVerifiedBatch(req, res, next) {
+export async function handleConfirmSaveOcr(req, res, next) {
   try {
-    const batch = await saveVerifiedOcrBatch(req.db, req.user, req.body || {});
-    res.status(201).json({ success: true, data: { batch } });
+    const data = await confirmAndSaveOcrProduct(req.db, req.user, req.body || {});
+    res.status(201).json({ success: true, data });
   } catch (err) {
     next(err);
   }

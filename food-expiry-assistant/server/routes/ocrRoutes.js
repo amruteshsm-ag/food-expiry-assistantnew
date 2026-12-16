@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  handleSaveVerifiedBatch,
+  handleConfirmSaveOcr,
   handleScanLabel,
 } from '../controllers/ocrController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
@@ -11,6 +11,6 @@ const router = Router();
 router.use(requireAuth);
 
 router.post('/scan', uploadLabelMiddleware, handleScanLabel);
-router.post('/save-batch', handleSaveVerifiedBatch);
+router.post('/save', handleConfirmSaveOcr);
 
 export default router;

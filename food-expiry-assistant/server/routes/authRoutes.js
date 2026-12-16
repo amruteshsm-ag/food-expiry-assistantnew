@@ -1,22 +1,21 @@
 import { Router } from 'express';
 import {
-  handleBootstrapAdmin,
   handleGetMe,
   handleLogin,
-  handleLogout,
   handleRefresh,
+  handleSetupAccount,
   handleSetupStatus,
   handleUpdateMe,
 } from '../controllers/authController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
+import { authRateLimiter } from '../middleware/securityMiddleware.js';
 
 const router = Router();
 
 router.get('/setup-status', handleSetupStatus);
-router.post('/bootstrap', handleBootstrapAdmin);
-router.post('/login', handleLogin);
-router.post('/refresh', handleRefresh);
-router.post('/logout', requireAuth, handleLogout);
+router.post('/setup', authRateLimiter, handleSetupAccount);
+router.post('/login', authRateLimiter, handleLogin);
+router.post('/refresh', authRateLimiter, handleRefresh);
 router.get('/me', requireAuth, handleGetMe);
 router.patch('/me', requireAuth, handleUpdateMe);
 

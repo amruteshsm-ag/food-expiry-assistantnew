@@ -2,8 +2,8 @@ import { env } from '../config/env.js';
 import { supabaseAdmin, supabasePublic } from '../config/supabase.js';
 
 /**
- * Checks whether Supabase is configured and reachable, and verifies that
- * core Phase 2 tables exist (without head:true so missing-table 404s surface).
+ * Verifies Supabase connectivity and confirms all 4 essential Phase 1 tables
+ * (stores, profiles, products, product_batches) exist.
  */
 export async function checkDatabaseConnection() {
   if (!env.supabase.isConfigured) {
@@ -20,7 +20,7 @@ export async function checkDatabaseConnection() {
   const client = supabaseAdmin || supabasePublic;
 
   try {
-    const [storesResult, profilesResult, productsResult, batchesResult] = await Promise.all([
+    const [storesRes, profilesRes, productsRes, batchesRes] = await Promise.all([
       client.from('stores').select('id', { count: 'exact' }).limit(1),
       client.from('profiles').select('id', { count: 'exact' }).limit(1),
       client.from('products').select('id', { count: 'exact' }).limit(1),
@@ -28,10 +28,7 @@ export async function checkDatabaseConnection() {
     ]);
 
     const queryError =
-      storesResult.error ||
-      profilesResult.error ||
-      productsResult.error ||
-      batchesResult.error;
+      storesRes.error || profilesRes.error || productsRes.error || batchesRes.error;
 
     if (queryError) {
       return {
@@ -39,7 +36,7 @@ export async function checkDatabaseConnection() {
         connected: false,
         status: 'schema_or_connection_error',
         message: queryError.message,
-        hint: 'Run supabase/001_initial_schema.sql in your Supabase SQL Editor to create all required tables.',
+        hint: 'Run supabase/001_initial_schema.sql (or 003_migrate_to_simple.sql on an existing DB) in Supabase SQL Editor.',
         checkedAt: new Date().toISOString(),
       };
     }
@@ -50,10 +47,10 @@ export async function checkDatabaseConnection() {
       status: 'healthy',
       mode: supabaseAdmin ? 'service_role' : 'anon',
       counts: {
-        stores: storesResult.count ?? 0,
-        profiles: profilesResult.count ?? 0,
-        products: productsResult.count ?? 0,
-        batches: batchesResult.count ?? 0,
+        stores: storesRes.count ?? 0,
+        profiles: profilesRes.count ?? 0,
+        products: productsRes.count ?? 0,
+        batches: batchesRes.count ?? 0,
       },
       checkedAt: new Date().toISOString(),
     };

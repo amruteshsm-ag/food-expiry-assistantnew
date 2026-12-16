@@ -20,8 +20,8 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const response = await authApi.getMe();
-      setUser(response.data.user);
+      const res = await authApi.getMe();
+      setUser(res.data.user);
     } catch {
       setStoredSession(null);
       setUser(null);
@@ -35,36 +35,22 @@ export function AuthProvider({ children }) {
   }, [restoreSession]);
 
   const login = useCallback(async (email, password) => {
-    const response = await authApi.login({ email, password });
-    setStoredSession(response.data.session);
-    setUser(response.data.user);
-    return response.data.user;
+    const res = await authApi.login({ email, password });
+    setStoredSession(res.data.session);
+    setUser(res.data.user);
+    return res.data.user;
   }, []);
 
-  const bootstrapAdmin = useCallback(async (payload) => {
-    const response = await authApi.bootstrapAdmin(payload);
-    setStoredSession(response.data.session);
-    setUser(response.data.user);
-    return response.data.user;
+  const setupAccount = useCallback(async (payload) => {
+    const res = await authApi.setupAccount(payload);
+    setStoredSession(res.data.session);
+    setUser(res.data.user);
+    return res.data.user;
   }, []);
 
-  const logout = useCallback(async () => {
-    try {
-      if (getStoredSession()?.access_token) {
-        await authApi.logout();
-      }
-    } catch {
-      // Clear local session even if token already expired
-    } finally {
-      setStoredSession(null);
-      setUser(null);
-    }
-  }, []);
-
-  const refreshProfile = useCallback(async () => {
-    const response = await authApi.getMe();
-    setUser(response.data.user);
-    return response.data.user;
+  const logout = useCallback(() => {
+    setStoredSession(null);
+    setUser(null);
   }, []);
 
   const value = useMemo(
@@ -73,12 +59,11 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user),
       isLoading,
       login,
-      bootstrapAdmin,
+      setupAccount,
       logout,
-      refreshProfile,
       setUser,
     }),
-    [user, isLoading, login, bootstrapAdmin, logout, refreshProfile]
+    [user, isLoading, login, setupAccount, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

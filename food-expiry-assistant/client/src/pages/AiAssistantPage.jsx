@@ -1,261 +1,164 @@
 import React, { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
-import { useAuth } from '../hooks/useAuth';
-import { aiApi, storesApi } from '../services/apiClient';
-import { ROLES } from '../utils/constants';
+import { aiApi } from '../services/apiClient';
+
+const DEFAULT_QUESTIONS = [
+  'Which products expire tomorrow?',
+  'Which products expire this week?',
+  'Show expired products.',
+  'Which products need immediate attention?',
+  'How many products are at risk?',
+  "Give me today's expiry summary.",
+];
 
 export default function AiAssistantPage() {
-  const { user } = useAuth();
-  const isSuperAdmin = user?.role === ROLES.SUPER_ADMIN;
-
   const [status, setStatus] = useState(null);
-  const [stores, setStores] = useState([]);
-  const [storeId, setStoreId] = useState('');
   const [question, setQuestion] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [expandedId, setExpandedId] = useState(null);
 
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Ask me about near-expiry stock, expired batches, FEFO rotation order, category exposure, or branch comparisons. Every answer is retrieved from your live Supabase inventory within your store permissions.',
-      meta: null,
+      text: 'Ask any question about expiring or expired stock in your store. Answers are retrieved directly from your live Supabase inventory.',
+      snapshot: null,
     },
   ]);
-
-  const [expandedDataId, setExpandedDataId] = useState(null);
 
   useEffect(() => {
     aiApi
       .getStatus()
       .then((res) => setStatus(res.data))
       .catch(() => {});
-
-    if (isSuperAdmin) {
-      storesApi
-        .list({ includeInactive: false })
-        .then((res) => setStores(res.data.stores || []))
-        .catch(() => {});
-    }
-  }, [isSuperAdmin]);
+  }, []);
 
   async function submitQuestion(text) {
-    const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    const clean = text.trim();
+    if (!clean || sending) return;
 
     setError('');
     setSending(true);
     setQuestion('');
 
-    const userMsgId = `u-${Date.now()}`;
     setMessages((prev) => [
       ...prev,
-      { id: userMsgId, role: 'user', text: trimmed },
+      { id: `u-${Date.now()}`, role: 'user', text: clean },
     ]);
 
     try {
-      const res = await aiApi.ask(trimmed, storeId || undefined);
-      const data = res.data;
+      const res = await aiApi.ask(clean);
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
-          text: data.answer,
-          meta: {
-            mode: data.mode,
-            model: data.model,
-            toolsUsed: data.toolsUsed,
-            llmWarning: data.llmWarning,
-            disclaimer: data.disclaimer,
-            dataSnapshot: data.dataSnapshot,
-          },
+          text: res.data.answer,
+          snapshot: res.data.snapshot,
+          mode: res.data.mode,
         },
       ]);
     } catch (err) {
-      setError(err.message || 'Failed to get response from AI assistant.');
+      setError(err.message || 'Unable to get answer.');
     } finally {
       setSending(false);
     }
   }
 
-  function handleFormSubmit(e) {
-    e.preventDefault();
-    submitQuestion(question);
-  }
+  const quickQuestions = status?.sampleQuestions || DEFAULT_QUESTIONS;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '920px' }}>
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <div className="alert alert-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-        <span>
-          <strong>Decision Support Only:</strong> Queries execute through validated backend inventory tools with strict store-level permissions—never unrestricted SQL.
-        </span>
-        <span className={`badge ${status?.llmConfigured ? 'badge-success' : 'badge-neutral'}`}>
-          {status?.llmConfigured
-            ? `LLM Active (${status.model})`
-            : 'Verified Analytics Mode'}
-        </span>
-      </div>
-
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(240px, 300px) 1fr',
-          gap: '16px',
-          alignItems: 'start',
-        }}
-      >
-        {/* Left: Scope & Suggested Prompts */}
-        <div className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Scope &amp; Sample Queries</h2>
-          </div>
-          <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {isSuperAdmin ? (
-              <div className="form-field">
-                <label className="form-label">Store Scope</label>
-                <select
-                  className="form-select"
-                  value={storeId}
-                  onChange={(e) => setStoreId(e.target.value)}
-                >
-                  <option value="">All Branches</option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.code} — {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="form-field">
-                <label className="form-label">Store Scope</label>
-                <input
-                  className="form-input"
-                  value={
-                    user?.store
-                      ? `${user.store.code} — ${user.store.name}`
-                      : 'Assigned Store'
-                  }
-                  disabled
-                />
-              </div>
-            )}
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <span className="form-label">Suggested Questions</span>
-              {(status?.suggestedPrompts || []).map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{ justifyContent: 'flex-start', textAlign: 'left', whiteSpace: 'normal', padding: '7px 10px' }}
-                  disabled={sending}
-                  onClick={() => submitQuestion(prompt)}
-                >
-                  {prompt}
-                </button>
-              ))}
+      <div className="panel">
+        <div className="panel-header">
+          <div>
+            <h2 className="panel-title">Ask Store Inventory Assistant</h2>
+            <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
+              Powered by verified store database queries — never invents quantities or dates.
             </div>
           </div>
+          <span className="badge badge-neutral">
+            {status?.llmConfigured ? `LLM (${status.model})` : 'Live Store Data'}
+          </span>
         </div>
 
-        {/* Right: Chat Thread & Input */}
-        <div className="panel" style={{ display: 'flex', flexDirection: 'column', minHeight: '540px' }}>
-          <div className="panel-header">
-            <h2 className="panel-title">Inventory Intelligence Chat</h2>
-            <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-              Grounded in Supabase PostgreSQL
-            </span>
+        <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {quickQuestions.map((q) => (
+              <button
+                key={q}
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={sending}
+                onClick={() => submitQuestion(q)}
+              >
+                {q}
+              </button>
+            ))}
           </div>
 
           <div
             style={{
-              flex: 1,
-              padding: '18px',
+              backgroundColor: 'var(--color-bg-subtle)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '14px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '14px',
+              gap: '12px',
+              minHeight: '320px',
+              maxHeight: '460px',
               overflowY: 'auto',
-              maxHeight: '520px',
-              backgroundColor: 'var(--color-bg-subtle)',
             }}
           >
-            {messages.map((msg) => {
-              const isUser = msg.role === 'user';
-              const isExpanded = expandedDataId === msg.id;
-
+            {messages.map((m) => {
+              const isUser = m.role === 'user';
+              const isExpanded = expandedId === m.id;
               return (
                 <div
-                  key={msg.id}
+                  key={m.id}
                   style={{
                     alignSelf: isUser ? 'flex-end' : 'flex-start',
                     maxWidth: '88%',
-                    backgroundColor: isUser ? 'var(--color-navy-900)' : 'var(--color-bg-surface)',
+                    backgroundColor: isUser ? 'var(--color-navy-900)' : '#ffffff',
                     color: isUser ? '#ffffff' : 'var(--color-text-primary)',
                     border: isUser ? 'none' : '1px solid var(--color-border)',
                     borderRadius: 'var(--radius-md)',
-                    padding: '12px 14px',
+                    padding: '10px 13px',
                   }}
                 >
-                  <div
-                    style={{
-                      whiteSpace: 'pre-wrap',
-                      fontSize: '13px',
-                      lineHeight: 1.55,
-                    }}
-                  >
-                    {msg.text}
+                  <div style={{ whiteSpace: 'pre-wrap', fontSize: '13px', lineHeight: 1.55 }}>
+                    {m.text}
                   </div>
 
-                  {msg.meta && (
-                    <div
-                      style={{
-                        marginTop: '10px',
-                        paddingTop: '8px',
-                        borderTop: '1px solid var(--color-border)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '6px',
-                      }}
-                    >
-                      {msg.meta.llmWarning && (
-                        <div style={{ fontSize: '11px', color: 'var(--color-amber-700)' }}>
-                          {msg.meta.llmWarning}
-                        </div>
-                      )}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                        <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                          Tools: {msg.meta.toolsUsed?.join(', ')} · {msg.meta.disclaimer}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() =>
-                            setExpandedDataId(isExpanded ? null : msg.id)
-                          }
-                        >
-                          {isExpanded ? 'Hide Verified Records' : 'View Verified Records'}
-                        </button>
-                      </div>
+                  {m.snapshot && (
+                    <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px solid var(--color-border)' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: '2px 8px', fontSize: '11px' }}
+                        onClick={() => setExpandedId(isExpanded ? null : m.id)}
+                      >
+                        {isExpanded ? 'Hide Store Data' : 'View Store Data Used'}
+                      </button>
 
-                      {isExpanded && msg.meta.dataSnapshot && (
+                      {isExpanded && (
                         <pre
                           style={{
-                            margin: '4px 0 0',
-                            padding: '10px',
+                            margin: '6px 0 0',
+                            padding: '8px',
                             backgroundColor: 'var(--color-bg-subtle)',
                             border: '1px solid var(--color-border)',
                             borderRadius: 'var(--radius-sm)',
                             fontSize: '11px',
-                            maxHeight: '220px',
+                            maxHeight: '180px',
                             overflow: 'auto',
                           }}
                         >
-                          {JSON.stringify(msg.meta.dataSnapshot, null, 2)}
+                          {JSON.stringify(m.snapshot, null, 2)}
                         </pre>
                       )}
                     </div>
@@ -268,36 +171,33 @@ export default function AiAssistantPage() {
               <div
                 style={{
                   alignSelf: 'flex-start',
-                  backgroundColor: 'var(--color-bg-surface)',
+                  backgroundColor: '#ffffff',
                   border: '1px solid var(--color-border)',
                   borderRadius: 'var(--radius-md)',
-                  padding: '10px 14px',
+                  padding: '9px 13px',
                   fontSize: '13px',
                   color: 'var(--color-text-secondary)',
                 }}
               >
-                Retrieving verified inventory data and analysing...
+                Checking store inventory...
               </div>
             )}
           </div>
 
           <form
-            onSubmit={handleFormSubmit}
-            style={{
-              display: 'flex',
-              gap: '10px',
-              padding: '14px 18px',
-              borderTop: '1px solid var(--color-border)',
-              backgroundColor: 'var(--color-bg-surface)',
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitQuestion(question);
             }}
+            style={{ display: 'flex', gap: '8px' }}
           >
             <input
               type="text"
               className="form-input"
-              placeholder="Ask about expiring products, FEFO batches, stock value at risk..."
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              maxLength={1000}
+              placeholder="Ask e.g. Which products expire tomorrow?"
+              maxLength={500}
               disabled={sending}
             />
             <button

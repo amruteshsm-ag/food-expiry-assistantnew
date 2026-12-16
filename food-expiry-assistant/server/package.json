@@ -1,23 +1,21 @@
 {
   "name": "food-expiry-assistant-server",
   "version": "1.0.0",
-  "description": "Backend REST API for Food Expiry Assistant",
+  "description": "Simple Retail Food Expiry Assistant Backend API",
   "main": "server.js",
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "verify:db": "node scripts/verifyDb.js",
-    "create:admin": "node scripts/createAdmin.js",
-    "test": "node --test tests/*.test.js",
-    "test:smoke": "node scripts/smokeTest.js"
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/supabase-js": "^2.87.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "multer": "^2.5.0",
+    "multer": "^2.0.2",
     "tesseract.js": "^7.0.0"
   }
 }

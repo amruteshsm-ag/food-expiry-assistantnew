@@ -11,6 +11,18 @@ export class ApiError extends Error {
   }
 }
 
+export const VALID_QUANTITY_UNITS = [
+  'kg',
+  'g',
+  'L',
+  'ml',
+  'pcs',
+  'packets',
+  'boxes',
+  'bottles',
+  'dozens',
+];
+
 export const VALID_ROLES = ['super_admin', 'store_manager', 'inventory_staff'];
 export const VALID_STORE_TYPES = ['supermarket', 'hypermarket', 'warehouse', 'dark_store'];
 export const VALID_STORAGE_TYPES = ['ambient', 'chilled', 'frozen', 'produce'];
@@ -106,6 +118,35 @@ export function parsePositiveInteger(value, fieldName) {
     );
   }
   return num;
+}
+
+export function parsePositiveNumber(value, fieldName) {
+  const num = Number(value);
+  if (
+    value === '' ||
+    value === null ||
+    value === undefined ||
+    !Number.isFinite(num) ||
+    num <= 0
+  ) {
+    throw new ApiError(
+      400,
+      'VALIDATION_ERROR',
+      `${fieldName} must be greater than 0.`
+    );
+  }
+  return Math.round(num * 100) / 100;
+}
+
+export function assertValidQuantityUnit(value) {
+  if (typeof value !== 'string' || !VALID_QUANTITY_UNITS.includes(value.trim())) {
+    throw new ApiError(
+      400,
+      'VALIDATION_ERROR',
+      `Unit of Measurement must be one of: ${VALID_QUANTITY_UNITS.join(', ')}.`
+    );
+  }
+  return value.trim();
 }
 
 export function parsePagination(query = {}) {

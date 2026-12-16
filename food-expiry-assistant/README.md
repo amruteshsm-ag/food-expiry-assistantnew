@@ -1,78 +1,99 @@
 # Food Expiry Assistant
 
-**AI-Powered Retail Food Expiry Prediction and Inventory Intelligence System**
-
-An enterprise retail inventory management platform built for supermarkets, grocery retail chains, warehouses, and quick-commerce dark stores (such as Smart Bazaar, More Retail, and Zepto) to track batch-level expiry dates, enforce FEFO (First Expired, First Out) rotation, scan product labels via Tesseract.js OCR, automate deduplicated expiry alerts, query real stock via a tool-grounded AI assistant, and export analytics reports.
+A fast, practical retail web application built for supermarkets, grocery stores, and quick-commerce teams (such as Smart Bazaar, More Retail, and Zepto) to record products in 10–15 seconds, scan expiry labels with OCR, monitor expiring batches, follow FEFO rotation, and ask an AI assistant about real stock.
 
 ---
 
-## Technology Stack
+## Core Modules (5 Main Screens)
 
-- **Frontend:** React.js (Vite), JavaScript, HTML5, CSS3, Recharts, Lucide Icons
-- **Backend:** Node.js, Express.js REST APIs, Multer (validated uploads)
-- **Database, Auth & Storage:** Supabase PostgreSQL (with RLS), Supabase Authentication, Supabase Storage
-- **OCR:** Tesseract.js (`eng` printed label extraction + human verification workflow)
-- **AI Assistant:** Backend-only LLM API integration grounded by validated Supabase queries (with deterministic analytics fallback)
+1. **Dashboard** — Essential stock overview, expiring soon, expired stock, immediate attention items, recent entries, and a simple expiry chart.
+2. **Inventory** — Quick product entry (`Product Name`, `Category`, `Expiry Date`, `Quantity`, mandatory `Unit of Measurement` with decimal support such as `2.5 kg` and `1.5 L`) + multi-batch management and instant search.
+3. **Scan Product** — Capture or upload JPG/JPEG/PNG labels, extract printed expiry dates using Tesseract.js OCR, confirm/correct, and save.
+4. **Expiry Alerts** — Automatic classification (`Expired`, `Urgent` 1–3d, `Warning` 4–7d, `Safe` >7d) with FEFO ordering and quick staff actions (`Reviewed`, `Removed`, `Wasted`).
+5. **AI Assistant** — Ask natural questions backed by real Supabase queries via secure Express APIs (accessible from the sidebar or top-bar **Ask AI** button).
 
 ---
 
-## Project Folder Structure
+## Project Structure
 
-```
+```text
 food-expiry-assistant/
-├── client/                     # React + Vite SPA
+├── client/                     # React + Vite frontend
 │   ├── src/
-│   │   ├── components/         # ProtectedRoute, StatusCard
+│   │   ├── components/         # Reusable UI components
 │   │   ├── context/            # AuthContext
-│   │   ├── hooks/              # useAuth
-│   │   ├── layouts/            # AppLayout (enterprise sidebar + topbar)
-│   │   ├── pages/              # Dashboard, Inventory, AddProduct, Batches/FEFO,
-│   │   │                       # OCR Scanner, Alerts, AI Assistant, Reports,
-│   │   │                       # Users, Stores, Settings, Profile, Login
-│   │   ├── services/           # apiClient (JWT auto-refresh & API modules)
-│   │   └── utils/              # Constants, role/priority metadata
-│   ├── vercel.json             # SPA rewrite rule for Vercel deployment
-│   └── vite.config.js          # Dev proxy + manualChunks production build
-├── server/                     # Node.js + Express REST API
+│   │   ├── layouts/            # 5-item sidebar + topbar shell
+│   │   ├── pages/              # Login, Dashboard, Inventory, Scan Product, Alerts, AI Assistant
+│   │   ├── services/           # REST API helper
+│   │   ├── utils/              # Constants and helpers
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── .env.example
+│   └── vite.config.js
+├── server/                     # Node.js + Express backend
 │   ├── config/                 # env.js, supabase.js
-│   ├── controllers/            # REST request/response handlers
-│   ├── middleware/             # authMiddleware, securityMiddleware, uploadMiddleware, errorHandler
-│   ├── routes/                 # /api/health, /auth, /stores, /users, /products,
-│   │                           # /batches, /expiry, /ocr, /alerts, /ai, /analytics
-│   ├── scripts/                # verifyDb.js, createAdmin.js, smokeTest.js
-│   ├── services/               # Business logic, FEFO engine, OCR parser, AI tools, CSV analytics
-│   ├── tests/                  # Node built-in test runner suites
-│   └── utils/                  # logger.js, validators.js, csvUtils.js
-├── supabase/                   # 001_initial_schema.sql, 002_seed_data.sql
-└── docs/                       # API.md, SUPABASE_SETUP.md, TESTING.md, DEPLOYMENT.md
+│   ├── controllers/            # REST handlers
+│   ├── middleware/             # authMiddleware, uploadMiddleware, errorHandler, securityMiddleware
+│   ├── routes/                 # API route modules
+│   ├── services/               # Database, inventory, expiry, OCR, alerts, AI logic
+│   ├── scripts/                # verifyDb.js
+│   ├── tests/                  # Unit & HTTP integration tests (node --test)
+│   ├── app.js                  # Express app factory
+│   ├── server.js               # HTTP server entrypoint
+│   └── .env.example
+├── docs/                       # API documentation & setup guides
+└── supabase/                   # 001_initial_schema.sql .. 004_add_quantity_unit.sql
 ```
 
 ---
 
-## Quick Start (Local Development)
+## Installation & Setup
 
-1. **Database Setup:** Run `supabase/001_initial_schema.sql` (and optionally `supabase/002_seed_data.sql`) in your Supabase SQL Editor. See [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
-2. **Backend (`server/`):**
-   ```powershell
-   cd server
-   npm install
-   # Configure server/.env (see server/.env.example)
-   npm run verify:db
-   npm run dev
-   ```
-3. **Frontend (`client/`):**
-   ```powershell
-   cd client
-   npm install
-   npm run dev
-   ```
-4. Open `http://localhost:5173`, complete **Initial Super Admin Setup** on `/login`, and start managing branches, products, batches, OCR scans, alerts, and reports.
+### 1. Database Setup (Supabase PostgreSQL)
+- **Fresh database**: Run `supabase/001_initial_schema.sql` (and optionally `supabase/002_seed_data.sql`) in Supabase **SQL Editor**, then run `supabase/004_add_quantity_unit.sql` if not already included.
+- **Upgrading from an older schema**: Run `supabase/003_migrate_to_simple.sql` followed by `supabase/004_add_quantity_unit.sql` in Supabase **SQL Editor**.
+- Copy `server/.env.example` to `server/.env` and fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Optionally set `LLM_API_KEY`, `LLM_BASE_URL`, and `LLM_MODEL` for AI wording enhancement.
+
+### 2. Install & Run the Backend
+```powershell
+cd server
+npm install
+npm run verify:db
+npm run dev
+```
+Runs at `http://localhost:5000` (`GET /api/health` and `GET /api/health/db`).
+
+### 3. Install & Run the Frontend
+```powershell
+cd client
+npm install
+npm run dev
+```
+Runs at `http://localhost:5173`.
+
+### 4. Optional Production Build (Single-Host Mode)
+```powershell
+cd client
+npm run build
+```
+Set `SERVE_CLIENT=true` in `server/.env` and start the backend with `npm start` from `server/`.
 
 ---
 
-## Documentation Index
+## Testing & Verification
 
-- [Supabase Setup Guide](docs/SUPABASE_SETUP.md)
-- [REST API Reference](docs/API.md)
-- [Testing & QA Guide](docs/TESTING.md)
-- [Production Deployment Guide](docs/DEPLOYMENT.md)
+### Backend Unit & HTTP Integration Tests
+```powershell
+cd server
+npm test
+```
+Runs unit tests for expiry classification, FEFO ranking, inventory helpers, decimal quantity/unit validation, OCR parsing, alert classification, AI intent routing, and live HTTP integration checks across `createApp()`.
+
+### Frontend Production Build Check
+```powershell
+cd client
+npm run build
+```
+
+### API Reference
+See [docs/API.md](docs/API.md) for the complete list of endpoints.
